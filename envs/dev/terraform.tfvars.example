@@ -2,5 +2,5 @@ owner           = "equipe-novasphere"
 environment     = "dev"
 instance_type   = "t3.micro"
 vpc_cidr        = "10.10.0.0/16"
-edition         = "Maintenance pilote R1"
+edition         = "Maintenance pilote R2"
 secret_revision = 1
