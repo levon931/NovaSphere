@@ -1,0 +1,39 @@
+# Exemple documentaire à adapter dans une pile IAM séparée sur compte classique.
+# Le principal d'amorçage doit pouvoir administrer IAM et le fournisseur OIDC.
+variable "github_repository" {
+  type = string # organisation/depot
+}
+variable "ci_policy_arn" {
+  type = string # politique client autorisant le périmètre déployé
+}
+resource "aws_iam_openid_connect_provider" "github" {
+  url            = "https://token.actions.githubusercontent.com"
+  client_id_list = ["sts.amazonaws.com"]
+}
+data "aws_iam_policy_document" "trust" {
+  statement {
+    actions = ["sts:AssumeRoleWithWebIdentity"]
+    principals {
+      type        = "Federated"
+      identifiers = [aws_iam_openid_connect_provider.github.arn]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "token.actions.githubusercontent.com:aud"
+      values   = ["sts.amazonaws.com"]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "token.actions.githubusercontent.com:sub"
+      values   = ["repo:${var.github_repository}:ref:refs/heads/main", "repo:${var.github_repository}:environment:prod"]
+    }
+  }
+}
+resource "aws_iam_role" "delivery" {
+  name               = "novasphere-github-delivery"
+  assume_role_policy = data.aws_iam_policy_document.trust.json
+}
+resource "aws_iam_role_policy_attachment" "delivery" {
+  role       = aws_iam_role.delivery.name
+  policy_arn = var.ci_policy_arn
+}

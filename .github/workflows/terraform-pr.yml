@@ -1,0 +1,55 @@
+name: Plan de la pull request
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  plan:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - stage: dev
+            secret: APP_SECRET_DEV
+          - stage: prod
+            secret: APP_SECRET_PROD
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      AWS_SESSION_TOKEN: ${{ secrets.AWS_SESSION_TOKEN }}
+      STATE_BUCKET: ${{ vars.STATE_BUCKET }}
+      TF_VAR_db_password: ${{ secrets[matrix.secret] }}
+      AWS_REGION: us-east-1
+      TF_IN_AUTOMATION: "true"
+      TF_INPUT: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.11.4
+          terraform_wrapper: false
+      - name: Initialiser et valider
+        run: bash scripts/init.sh ${{ matrix.stage }}
+      - name: Plan
+        working-directory: envs/${{ matrix.stage }}
+        run: |
+          terraform plan -lock-timeout=3m -out=review.tfplan
+          terraform show -json review.tfplan | jq -r '.resource_changes[]? | select(.change.actions != ["no-op"]) | [.address, (.change.actions | join(" → "))] | @tsv' > "$RUNNER_TEMP/actions.txt"
+      - name: Publier les changements prévus
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          STAGE: ${{ matrix.stage }}
+        run: |
+          {
+            echo "### Plan Terraform · $STAGE"
+            echo "Commit testé : \`$GITHUB_SHA\`"
+            echo '~~~'
+            if test -s "$RUNNER_TEMP/actions.txt"; then cat "$RUNNER_TEMP/actions.txt"; else echo "Aucun changement."; fi
+            echo '~~~'
+          } > "$RUNNER_TEMP/comment.md"
+          gh pr comment "$PR" --body-file "$RUNNER_TEMP/comment.md"
