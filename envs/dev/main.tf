@@ -11,7 +11,7 @@ data "aws_ami" "al2023" {
   }
 }
 module "web" {
-  source                = "git::https://github.com/levon931/terraform-aws-novasphere-web.git?ref=v1.0.0"
+  source                = "git::https://github.com/levon931/terraform-aws-novasphere-web.git?ref=v1.0.1"
   environment           = var.environment
   vpc_id                = module.vpc.vpc_id
   subnet_ids            = module.vpc.public_subnets

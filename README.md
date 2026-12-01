@@ -91,7 +91,7 @@ done
 bash scripts/diagnostic-ssm.sh dev
 ```
 
-Résultat attendu : deux cibles healthy pour chaque environnement, l'édition attendue et « Secret chargé : oui ». Après modification du Launch Template, l'instance refresh est asynchrone. Suivre le renouvellement avec `aws autoscaling describe-instance-refreshes --auto-scaling-group-name nova-dev --max-records 5`. Vérifier à nouveau la page après Successful. Un mélange temporaire des deux éditions signifie que la rotation continue.
+Résultat attendu : deux cibles healthy pour chaque environnement, l'édition attendue et « Secret chargé : oui ». À partir du module v1.0.1, une nouvelle version du Launch Template entraîne le remplacement du groupe Auto Scaling. Terraform crée d'abord un groupe doté d'un nom unique et attend sa capacité, avec un seuil de deux cibles ELB, avant de supprimer l'ancien. Le load balancer et son groupe cible conservent leurs identifiants. Le remplacement consomme temporairement deux instances supplémentaires pour l'environnement en cours de déploiement.
 
 ## 7 · Détecter la dérive et geler
 
@@ -119,6 +119,6 @@ aws elbv2 describe-load-balancers --query 'LoadBalancers[].LoadBalancerName'
 aws autoscaling describe-auto-scaling-groups --query 'AutoScalingGroups[].AutoScalingGroupName'
 ```
 
-Les deux state list doivent être vides et les ressources nova-dev et nova-prod absentes. Le bucket reste disponible pour la session suivante. Pour redéployer après destruction, ouvrir et fusionner une nouvelle PR. Ne pas exécuter les deux premières commandes de création des secrets applicatifs à chaque session.
+Les deux state list doivent être vides et les ressources nova-dev et nova-prod (y compris les groupes Auto Scaling portant ces préfixes) absentes. Le bucket reste disponible pour la session suivante. Pour redéployer après destruction, ouvrir et fusionner une nouvelle PR. Ne pas exécuter les deux premières commandes de création des secrets applicatifs à chaque session.
 
 Pour comprendre les mécanismes, préparer les incidents et répartir la démo de sept minutes, lire GUIDE_MASTER_2.md. Les résultats Checkov et leur traitement figurent dans SECURITE.md.
